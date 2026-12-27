@@ -118,16 +118,25 @@ jobs:
       - name: Be an ordinary PC
         shell: pwsh
         run: |
-          # Visual Studio put this library here; a user's Windows doesn't have it
+          # This machine has developer tools, whose libraries would hide what a user's Windows lacks: put away the one that
+          # Gmsh asks for, and give the next steps the path of a plain Windows
+          "$env:windir\System32;$env:windir;$env:windir\System32\Wbem" -split ";" | Set-Variable plain
+          foreach ($d in ($env:PATH -split ";") + $plain | Where-Object { $_ } | Select-Object -Unique) {
+            $f = Join-Path $d "libomp140.x86_64.dll"
+            if (Test-Path $f) { "there was one: $f" }
+          }
           $f = "$env:windir\System32\libomp140.x86_64.dll"
-          if (Test-Path $f) { takeown /f $f | Out-Null; icacls $f /grant "*S-1-5-32-544:F" | Out-Null; Rename-Item $f "libomp140.hidden" }
-          & "$env:APP\bin\gmsh.exe" -version
-          "gmsh.exe alone: exit code $LASTEXITCODE"
-          if ($LASTEXITCODE -eq 0) { echo "::warning::gmsh.exe now starts by itself: openmp() in fem.py may be of no use any more" }
+          if (Test-Path $f) { takeown /f $f | Out-Null; icacls $f /grant "*S-1-5-32-544:F" | Out-Null; Rename-Item $f "libomp140.hidden" -Force }
+          "PLAIN_PATH=$($plain -join ';')" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $env:PATH = $plain -join ";"
+          $p = Start-Process "$env:APP\bin\gmsh.exe" -ArgumentList "-version" -PassThru -Wait -NoNewWindow
+          "gmsh.exe alone: exit code 0x{0:X}" -f $p.ExitCode
+          if ($p.ExitCode -eq 0) { "::warning::gmsh.exe starts by itself: this machine is not an ordinary PC, or FreeCAD now has the library" }
           exit 0
       - name: Tests
         shell: pwsh
         run: |
+          $env:PATH = $env:PLAIN_PATH
           $env:QT_QPA_PLATFORM = "offscreen"
           & "$env:APP\bin\python.exe" tests\run.py
           exit $LASTEXITCODE
@@ -137,6 +146,7 @@ jobs:
         run: |
           # The runner has no graphics card: use the software OpenGL that comes with FreeCAD
           Copy-Item "$env:APP\bin\opengl32sw.dll" "$env:APP\bin\opengl32.dll"
+          $env:PATH = $env:PLAIN_PATH
           $env:PARTDOWN_SMOKE = "$PWD\ui-smoke"
           $p = Start-Process "$env:APP\bin\freecad.exe" -ArgumentList "`"$PWD\tests\ui_smoke.py`"" -PassThru
           $null = $p.Handle
