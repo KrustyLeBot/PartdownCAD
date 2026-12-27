@@ -61,7 +61,7 @@ jobs:
           {
             echo "FreeCAD $V is out. Result of the tests with it: **$RESULT** ([run]($RUN))."
             echo
-            echo "To ship it: put this in \`packaging/freecad.json\`, check the versions in \`scripts/get_sources.py\`, raise the version in \`PartdownCAD/package.xml\`, then push a tag."
+            echo "To ship it: put this in \`packaging/freecad.json\`, check the versions in \`scripts/get_sources.py\`, raise the version in \`PartdownCAD/package.xml\`, then run the \"Release\" workflow."
             echo
             echo '```json'
             echo "$JSON" | jq .

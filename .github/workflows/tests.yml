@@ -65,30 +65,45 @@ jobs:
           path: ui-smoke
           if-no-files-found: ignore
 
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 45
+  # The very files of a release: the Windows archive, the extension alone, the source of the GPL programs
+  files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - name: FreeCAD version
-        id: fc
-        shell: bash
+      - name: Build
         env:
           OTHER: ${{ inputs.freecad }}
         run: |
           if [ -n "$OTHER" ]; then printf '%s\n' "$OTHER" > packaging/freecad.json; fi
-          jq -r '"version=\(.version)\nsha=\(.windows_sha256)"' packaging/freecad.json | tr -d '\r' >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
+          python3 scripts/build_release.py
+          python3 scripts/get_sources.py dist
+          ls -l dist
+      - uses: actions/upload-artifact@v7
         with:
-          path: fc.7z
-          key: freecad-windows-${{ steps.fc.outputs.sha }}
-      - name: Build the archive
-        shell: bash
-        env:
-          V: ${{ steps.fc.outputs.version }}
-        run: |
-          [ -f fc.7z ] || curl -fsSL --retry 3 -o fc.7z "https://github.com/FreeCAD/FreeCAD/releases/download/$V/FreeCAD_$V-Windows-x86_64.7z"
-          python scripts/build_release.py --freecad fc.7z
+          name: release-app
+          path: dist/PartdownCAD-*
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-sources
+          path: dist/source-*
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  windows:
+    needs: files
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-app
+          path: dist
       - name: Unpack it, as a user would
         shell: bash
         run: |

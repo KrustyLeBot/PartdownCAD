@@ -1,7 +1,8 @@
 name: Release
 
-# Push a tag such as v0.1.0, equal to the version in PartdownCAD/package.xml
+# "Run workflow" publishes the version written in PartdownCAD/package.xml; so does pushing its tag (v0.1.0)
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
@@ -20,19 +21,20 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
-      - name: The tag matches the version
-        run: grep -q "<version>${TAG#v}</version>" PartdownCAD/package.xml
-      - name: Build
-        run: |
-          python3 scripts/build_release.py
-          python3 scripts/get_sources.py dist
-          ls -l dist
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
       - name: Publish
         run: |
-          V=$(jq -r .version packaging/freecad.json)
-          sed "s/{version}/${TAG#v}/g; s/{freecad}/$V/g" packaging/release_notes.md > notes.md
-          gh release create "$TAG" --draft --title "Partdown CAD ${TAG#v}" --notes-file notes.md dist/*
-          gh release edit "$TAG" --draft=false --latest
+          VERSION=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' PartdownCAD/package.xml)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME is not the version $VERSION of PartdownCAD/package.xml"; exit 1
+          fi
+          sed "s/{version}/$VERSION/g; s/{freecad}/$(jq -r .version packaging/freecad.json)/g" packaging/release_notes.md > notes.md
+          ls -l dist
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --draft --title "Partdown CAD $VERSION" --notes-file notes.md dist/*
+          gh release edit "v$VERSION" --draft=false --latest

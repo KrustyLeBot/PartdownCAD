@@ -65,7 +65,7 @@ freecad tests/ui_smoke.py              # drives the real window, saves screensho
 python scripts/build_release.py        # makes the Windows archive (needs 7-Zip)
 ```
 
-Every push is tested on Linux and on Windows, there with the very archive users get. Pushing a `v*` tag publishes a release. A weekly job tries each new FreeCAD version and reports in an issue.
+Every push is tested on Linux and on Windows, there with the very archive users get. The "Release" workflow publishes the version written in `PartdownCAD/package.xml`. A weekly job tries each new FreeCAD version and reports in an issue.
 
 To add a language, copy `PartdownCAD/resources/translations/fr.json` and translate its right-hand side.
 
