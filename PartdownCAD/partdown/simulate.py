@@ -636,6 +636,18 @@ class Scene:
                 top = most(e).v if most else 0
                 self.marks.append(Mark(name, self.point(at), d.normalize() if d.Length else d, f, min(1.0, abs(f.v) / top) if top else 0.5))
 
+    @staticmethod
+    def _sag(across, up, long, count=24):
+        """How low the middle of a parabola hangs under its chord, for this length."""
+        def length(sag):
+            zs = [up * i / count - 4 * sag * i / count * (1 - i / count) for i in range(count + 1)]
+            return sum(math.hypot(across / count, b - a) for a, b in zip(zs, zs[1:]))
+        low, high = 0.0, long
+        for _ in range(20):
+            mid = (low + high) / 2
+            low, high = (mid, high) if length(mid) < long else (low, mid)
+        return low
+
     def rope_points(self, r, count=24):
         """A hanging cable: a parabola of the right length, that lies on the floor where it would go through it."""
         out = []
@@ -646,7 +658,7 @@ class Scene:
         for a, b in zip(ends, ends[1:]):
             flat = (b - a).Length
             long = max(flat, total * flat / straight)
-            sag = math.sqrt(max(0.0, 3 / 8 * flat * (long - flat)))
+            sag = self._sag(math.hypot(b.x - a.x, b.y - a.y), b.z - a.z, long) if long > flat * 1.0001 else 0.0
             for i in range(count + 1):
                 k = i / count
                 p = a + (b - a) * k - V(0, 0, 4 * sag * k * (1 - k))

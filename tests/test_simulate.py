@@ -21,7 +21,7 @@ TAB = {
               "flag": {"on": "base", "at": ["5 mm", 0, 0], "opacity": 0, "shapes": [{"lathe": [[0, 0], ["2 mm", 0], [0, "4 mm"]]}]},
               "mug": {"model": "mug"}},
     "sliders": [{"name": "Pull", "id": "pull", "range": [0, "400 N"], "value": 0}],
-    "ropes": [{"path": [["slide", 0, 0, "5 mm"], ["base", 0, 0, "30 mm"]], "length": "150 mm"}],
+    "ropes": [{"path": [["slide", 0, 0, "60 mm"], ["base", 0, 0, "30 mm"]], "length": "150 mm"}],
     "electronics": {
         "sensors": {"x": {"joint": "travel"}},
         "loop": {"new": "rose(fresh)", "broken": "if(new, 0, max(broken, F >= strength))", "F": "if(broken, 0 N, k * x)"},
@@ -108,7 +108,7 @@ class Scenes(Case):
         for _ in range(10):
             s.advance(0.1)
         pts, _ = s.rope_points(s.ropes[0])
-        self.near(sum((b - a).Length for a, b in zip(pts, pts[1:])), 150, 5)      # a cable keeps its length
+        self.near(sum((b - a).Length for a, b in zip(pts, pts[1:])), 150, 0.1)      # a cable that hangs free keeps its length
 
     def test_what_has_no_scene(self):
         self.assertTrue(playable(json.dumps(TAB)))
