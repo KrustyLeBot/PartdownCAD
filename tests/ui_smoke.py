@@ -40,6 +40,14 @@ TEST = {"title": "Post pulled sideways", "body": "post", "inputs": ["post.volume
         "clamps": [{"name": "Foot", "faces": [[0, 0, 0]]}],
         "forces": [{"name": "Side load", "faces": [[0, 0, "40 mm"]], "force": ["500 N", 0, 0]}]}
 
+SCENE = {"title": "Push", "sliders": [{"name": "Force", "id": "push", "range": [0, "100 N"], "value": 0, "shownAs": "force (N)"}],
+         "props": {"screen": {"at": ["60 mm", 0, "20 mm"], "turn": ["90 deg", 0, 0], "shapes": [{"box": ["40 mm", "16 mm", "2 mm"], "ink": "#7fe3a8", "color": "#0c141b"}]}},
+         "camera": {"from": ["20 deg", "20 deg"], "at": [0, 0, "20 mm"], "span": "200 mm"},
+         "electronics": {"loop": {"bend": "push / (100 N/mm)"},
+                         "outputs": [{"screen": "screen", "text": "{bend as length (mm):2}"}, {"change": "post", "opacity": 0.5, "scale": [1, 1, "1 + bend / 10 mm"]},
+                                     {"mark": "Push", "at": ["post", 0, 0, "40 mm"], "force": "push", "toward": [1, 0, 0], "most": "100 N", "when": "push > 1 N"}]},
+         "scenes": [{"title": "Push the post", "duration": "2 s"}]}
+
 
 def say(*a):
     print(*a, file=log, flush=True)
@@ -66,7 +74,7 @@ def check(what, ok, detail=""):
 
 
 def scenario():
-    from partdown_ui import commands, control, panels
+    from partdown_ui import commands, control, panels, play
     from partdown_ui.session import session
     from partdown_ui.view3d import views
     mw = Gui.getMainWindow()
@@ -76,7 +84,7 @@ def scenario():
     folder = os.path.join(OUT, "project")
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(folder)
-    for n, t in (("plate.part", PLATE), ("post.part", POST), ("post.test", json.dumps(TEST, indent=1))):
+    for n, t in (("plate.part", PLATE), ("post.part", POST), ("post.test", json.dumps(TEST, indent=1)), ("push.tab", json.dumps(SCENE, indent=1))):
         with open(os.path.join(folder, n), "w", encoding="utf-8") as f:
             f.write(t)
     session.open_folder(folder)
@@ -145,6 +153,17 @@ def scenario():
     check("no collision", panels.panels["Properties"].form.clashes == [])
     shot("assembly")
     commands.save_all()
+
+    # a scene
+    play.open_tab("push.tab")
+    form = panels.panels["Properties"].form
+    form.sliders[0].bar.setValue(form.sliders[0].bar.maximum())
+    wait(700)
+    check("scene plays", form.timer.isActive() and form.reading.text() == "1.00 mm" and len(form.arrow_nodes) == 1, form.reading.text())
+    check("nothing left out", form.scene.missing == [] and form.hidden, form.scene.missing)
+    shot("scene")
+    form.cancel()
+    check("scene put away", all(o.ViewObject.Visibility for o in FreeCAD.getDocument(doc).Objects))
 
     # a stress test, out of date after a change
     control.open_test("post.test")

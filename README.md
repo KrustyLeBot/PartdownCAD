@@ -23,6 +23,7 @@ Then click **Open a folder…** and pick the folder with your files, or try [`ex
 - **Parts**: sketch on a plane or on a face, extrude, cut, revolve, drill, fillet, chamfer, shell, add ribs and patterns, change parameters and materials.
 - **Assemblies**: insert parts, mate two faces, add moving joints, drag the joints, list the parts, look for collisions along a movement.
 - **Stress tests**: solve a `.test` file and see the stresses on the part. When a dimension changes, the tests that depend on it are flagged as out of date, with the reason.
+- **Scenes**: play a `.tab` file's scenes in the 3D view, with its sliders and buttons: motors move, things stretch, break or fade as the file's own formulas say.
 - **Exports**: STEP and STL, for one part or a whole assembly.
 - **Text**: the source is always one tab away, and edits there show in 3D.
 
@@ -50,7 +51,7 @@ This is a young, independent reimplementation of the format, built by comparing 
 - Not supported: `sculpt`, lattices (`cut(where:)`), STL files inside a part or an assembly, `import(named:)`, mirrored subassemblies.
 - Approximate: lofts with guides, sweeps that change shape along the way, text that names no font.
 - Read and kept in the file, but without effect: `physics`, `arm`, tolerances and datums, and the checks on wall thickness, overhangs and bolts.
-- `.test` files can be adjusted and solved, not created from scratch. `.tab` files are shown as text, not played.
+- `.test` files can be adjusted and solved, not created from scratch. Scenes in `.tab` files follow the file's formulas only: weight, contacts, liquids and ready-made objects are not simulated, and other `.tab` files are shown as text.
 - The stress solver is linear and static: no fatigue, impact or plasticity. **Its results help to compare designs; they don't certify a part that people's safety depends on.**
 
 Anything the program can't read is reported in the Messages panel with its line, never dropped silently from the file.

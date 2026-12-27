@@ -631,7 +631,8 @@ def close_pages():
 def install():
     p = panels["Project"]
     p.openTest.connect(guarded(open_test))
-    p.openText.connect(guarded(open_text))
+    from .play import open_tab
+    p.openText.connect(guarded(open_tab))
     session.projectChanged.connect(close_pages)
     session.projectChanged.connect(watcher.reset)
     session.rebuilt.connect(watcher.later)
