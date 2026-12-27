@@ -124,7 +124,7 @@ def mesh(shape, size, folder, alive=None, fine=()):
 
 def read_msh(path, nfaces):
     with open(path, "rb") as f:
-        lines = f.read().split(b"\n")
+        lines = f.read().splitlines()  # Windows ends them with \r\n
     k = lines.index(b"$Nodes")
     n = int(lines[k + 1])
     raw = np.array(b" ".join(lines[k + 2:k + 2 + n]).split(), float).reshape(-1, 4)
@@ -293,7 +293,7 @@ def read_frd(path, n):
     """[{'DISP': (n, 3), 'STRESS': (n, 6), 'FORC': …}] for each step."""
     steps = []
     with open(path, "rb") as f:
-        data = f.read()
+        data = f.read().replace(b"\r\n", b"\n")
     pos = 0
     while True:
         k = data.find(b"\n -4  ", pos)

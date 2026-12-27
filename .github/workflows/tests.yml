@@ -46,6 +46,7 @@ jobs:
       - name: Tests
         run: QT_QPA_PLATFORM=offscreen PYTHONPATH="$FC/lib" "$FC/bin/python" tests/run.py
       - name: Window test
+        if: success() || failure()
         env:
           PARTDOWN_SMOKE: ${{ github.workspace }}/ui-smoke
           QT_QPA_PLATFORM: xcb
@@ -100,6 +101,7 @@ jobs:
           & "$env:APP\bin\python.exe" tests\run.py
           exit $LASTEXITCODE
       - name: Window test
+        if: success() || failure()
         shell: pwsh
         run: |
           # The runner has no graphics card: use the software OpenGL that comes with FreeCAD
