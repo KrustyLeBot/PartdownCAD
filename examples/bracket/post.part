@@ -1,0 +1,7 @@
+partdown 3
+part "Post" {
+  material "304 stainless"
+  sketch disc on xy { outline = circle(d: 16 mm) }
+  post = extrude(disc, 40 mm)
+  frame seat = place(post.bottom, at: [0, 0])
+}

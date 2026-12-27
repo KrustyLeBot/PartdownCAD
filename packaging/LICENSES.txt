@@ -1,0 +1,25 @@
+Partdown CAD {version}: licenses and source code
+
+This folder gathers separate free programs. Each keeps its own license.
+
+Partdown CAD (folder Mod/PartdownCAD)
+  LGPL 2.1 or later, text in Mod/PartdownCAD/LICENSE. The folder is its own source code.
+  It includes the DejaVu fonts, under their own free license (resources/fonts).
+
+FreeCAD {freecad} (everything else, unless said otherwise)
+  LGPL 2 or later, text in doc/LICENSE.html.
+  Official files of the FreeCAD project, unmodified. Added: Mod/PartdownCAD, bin/branding.xml and the .txt files of this folder.
+  Source: https://github.com/FreeCAD/FreeCAD/releases/download/{freecad}/freecad_source_{freecad}.tar.gz
+  "FreeCAD" is a trademark of the FreeCAD Project Association, which neither makes nor endorses Partdown CAD.
+
+Gmsh (bin/gmsh.exe and bin/gmsh.dll), shipped with FreeCAD
+  GPL 2 or later, text and exceptions in share/doc/gmsh/LICENSE.txt. Source: https://gmsh.info/src/
+
+CalculiX CrunchiX (bin/ccx.exe), shipped with FreeCAD
+  GPL 2 or later, text in GPL-2.0.txt. Source: https://www.dhondt.de/
+
+Open CASCADE Technology (LGPL 2.1 with exception), Qt and PySide (LGPL 3), Python (PSF), Coin3D (BSD) and other libraries
+  List in doc/ThirdPartyLibraries.html and packages.txt, texts in share/licenses.
+
+Partdown CAD runs Gmsh and CalculiX as separate programs; it contains none of their code.
+The source code of FreeCAD, Gmsh and CalculiX is attached to each release, next to this archive.

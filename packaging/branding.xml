@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Read by FreeCAD at startup. ExeName also gives this copy its own settings folder, apart from another FreeCAD's. -->
+<Branding>
+  <WindowTitle>Partdown CAD (based on FreeCAD)</WindowTitle>
+  <ExeName>PartdownCAD</ExeName>
+  <ExeVendor>PartdownCAD</ExeVendor>
+  <StartWorkbench>PartdownWorkbench</StartWorkbench>
+</Branding>

@@ -1,0 +1,118 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      freecad:
+        description: JSON to use in place of packaging/freecad.json
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: FreeCAD version
+        id: fc
+        env:
+          OTHER: ${{ inputs.freecad }}
+        run: |
+          if [ -n "$OTHER" ]; then printf '%s\n' "$OTHER" > packaging/freecad.json; fi
+          jq -r '"version=\(.version)\nsha=\(.linux_sha256)"' packaging/freecad.json >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/freecad
+          key: freecad-linux-${{ steps.fc.outputs.sha }}
+      - name: Get FreeCAD
+        env:
+          V: ${{ steps.fc.outputs.version }}
+          SHA: ${{ steps.fc.outputs.sha }}
+        run: |
+          mkdir -p ~/freecad && cd ~/freecad
+          [ -f fc.AppImage ] || curl -fsSL --retry 3 -o fc.AppImage "https://github.com/FreeCAD/FreeCAD/releases/download/$V/FreeCAD_$V-Linux-x86_64.AppImage"
+          echo "$SHA  fc.AppImage" | sha256sum -c
+          chmod +x fc.AppImage
+          cd "$RUNNER_TEMP" && ~/freecad/fc.AppImage --appimage-extract > /dev/null
+          echo "FC=$RUNNER_TEMP/squashfs-root/usr" >> "$GITHUB_ENV"
+      - name: Tests
+        run: QT_QPA_PLATFORM=offscreen PYTHONPATH="$FC/lib" "$FC/bin/python" tests/run.py
+      - name: Window test
+        env:
+          PARTDOWN_SMOKE: ${{ github.workspace }}/ui-smoke
+          QT_QPA_PLATFORM: xcb
+          LIBGL_ALWAYS_SOFTWARE: 1
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy xvfb libegl1 libopengl0 libgl1-mesa-dri libxcb-cursor0
+          ln -s "$PWD/PartdownCAD" "$FC/Mod/PartdownCAD"
+          cp packaging/branding.xml "$FC/bin/"
+          export PREFIX="$FC" PATH="$FC/bin:$PATH" FREECAD_USER_HOME="$RUNNER_TEMP/home"
+          mkdir -p "$FREECAD_USER_HOME"
+          timeout 300 xvfb-run -a -s "-screen 0 1600x950x24" "$FC/bin/freecad" "$PWD/tests/ui_smoke.py"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-linux
+          path: ui-smoke
+          if-no-files-found: ignore
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: FreeCAD version
+        id: fc
+        shell: bash
+        env:
+          OTHER: ${{ inputs.freecad }}
+        run: |
+          if [ -n "$OTHER" ]; then printf '%s\n' "$OTHER" > packaging/freecad.json; fi
+          jq -r '"version=\(.version)\nsha=\(.windows_sha256)"' packaging/freecad.json | tr -d '\r' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: fc.7z
+          key: freecad-windows-${{ steps.fc.outputs.sha }}
+      - name: Build the archive
+        shell: bash
+        env:
+          V: ${{ steps.fc.outputs.version }}
+        run: |
+          [ -f fc.7z ] || curl -fsSL --retry 3 -o fc.7z "https://github.com/FreeCAD/FreeCAD/releases/download/$V/FreeCAD_$V-Windows-x86_64.7z"
+          python scripts/build_release.py --freecad fc.7z
+      - name: Unpack it, as a user would
+        shell: bash
+        run: |
+          7z x -y -bso0 -bsp0 -ounpacked dist/PartdownCAD-*-Windows-x86_64.7z
+          echo "APP=$(cygpath -w "$(ls -d "$PWD"/unpacked/PartdownCAD-*)")" >> "$GITHUB_ENV"
+      - name: Tests
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          & "$env:APP\bin\python.exe" tests\run.py
+          exit $LASTEXITCODE
+      - name: Window test
+        shell: pwsh
+        run: |
+          # The runner has no graphics card: use the software OpenGL that comes with FreeCAD
+          Copy-Item "$env:APP\bin\opengl32sw.dll" "$env:APP\bin\opengl32.dll"
+          $env:PARTDOWN_SMOKE = "$PWD\ui-smoke"
+          $p = Start-Process "$env:APP\bin\freecad.exe" -ArgumentList "`"$PWD\tests\ui_smoke.py`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(400000)) { $p.Kill(); $code = 99 } else { $code = $p.ExitCode }
+          Get-Content ui-smoke\log.txt
+          exit $code
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-windows
+          path: ui-smoke
+          if-no-files-found: ignore

@@ -1,0 +1,38 @@
+{
+ "title": "Post pulled sideways",
+ "body": "post",
+ "inputs": [
+  "post.volume"
+ ],
+ "target": 1.5,
+ "maxDeflection": "1 mm",
+ "clamps": [
+  {
+   "name": "Foot",
+   "faces": [
+    [
+     0,
+     0,
+     0
+    ]
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Side load",
+   "faces": [
+    [
+     0,
+     0,
+     "40 mm"
+    ]
+   ],
+   "force": [
+    "500 N",
+    0,
+    0
+   ]
+  }
+ ]
+}

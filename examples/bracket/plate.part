@@ -1,0 +1,14 @@
+partdown 3
+part "Bracket plate" {
+  material "6061-T6"
+  param width = 80 mm in 40..160 mm "Width"
+  // The plate
+  sketch outline_1 on xy { outline = rect(width, 50 mm, corner: 6 mm) }
+  plate = extrude(outline_1, 8 mm)
+  holes = hole(plate.top, at: [[-30 mm, -15 mm], [-30 mm, 15 mm]], d: 6 mm)
+  sketch sketch_2 on plate.top {
+    circle1 = circle(d: 20 mm, center: [20 mm, 0])
+  }
+  extrusion = extrude(sketch_2, 15 mm)
+  frame seat = place(extrusion.top, at: [20 mm, 0])
+}
