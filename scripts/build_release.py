@@ -3,12 +3,11 @@
 
     python scripts/build_release.py [--freecad FreeCAD_26.3-Windows-x86_64.7z] [--out dist]
 
-Without --freecad, the version named in packaging/freecad.json is downloaded. FreeCAD's own files are not unpacked nor
+Without --freecad, the latest stable FreeCAD is downloaded; with it, the file must still be that version. FreeCAD's own files are not unpacked nor
 compressed again: 7-Zip adds ours beside them. Needs `7z` on the path.
 """
 import argparse
 import hashlib
-import json
 import os
 import re
 import shutil
@@ -17,8 +16,9 @@ import sys
 import tempfile
 import urllib.request
 
+from latest_freecad import latest
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URL = "https://github.com/FreeCAD/FreeCAD/releases/download/{v}/FreeCAD_{v}-Windows-x86_64.7z"
 
 
 def read(*path):
@@ -45,7 +45,7 @@ def main():
     a.add_argument("--freecad")
     a.add_argument("--out", default=os.path.join(ROOT, "dist"))
     a = a.parse_args()
-    fc = json.loads(read("packaging", "freecad.json"))
+    fc = latest()
     version = re.search(r"<version>(.*?)</version>", read("PartdownCAD", "package.xml")).group(1)
     os.makedirs(a.out, exist_ok=True)
     seven = shutil.which("7z") or shutil.which("7zz") or sys.exit("7z was not found")
@@ -53,14 +53,14 @@ def main():
         src = a.freecad
         if not src:
             src = os.path.join(tmp, "freecad.7z")
-            urllib.request.urlretrieve(URL.format(v=fc["version"]), src)
-        if digest(src) != fc["windows_sha256"]:
-            sys.exit("FreeCAD's archive doesn't have the expected checksum (packaging/freecad.json)")
+            urllib.request.urlretrieve(fc["windows"]["url"], src)
+        if digest(src) != fc["windows"]["sha256"]:
+            sys.exit(f"FreeCAD's archive doesn't have the checksum of FreeCAD {fc['version']} for Windows")
         top = f"PartdownCAD-{version}"
         out = os.path.join(a.out, f"PartdownCAD-{version}-Windows-x86_64.7z")
         work = os.path.join(tmp, "work.7z")
         shutil.copyfile(src, work)
-        subprocess.run([seven, "rn", work, f"FreeCAD_{fc['version']}-Windows-x86_64", top], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([seven, "rn", work, os.path.basename(fc["windows"]["url"])[:-3], top], check=True, stdout=subprocess.DEVNULL)
         stage = os.path.join(tmp, "stage")
         extension(os.path.join(stage, top, "Mod", "PartdownCAD"))
         os.makedirs(os.path.join(stage, top, "bin"))
@@ -71,6 +71,11 @@ def main():
             with open(os.path.join(stage, top, n), "w", encoding="utf-8-sig", newline="\r\n") as f:
                 f.write(text)
         subprocess.run([seven, "a", work, top], cwd=stage, check=True, stdout=subprocess.DEVNULL)
+        # one top folder, with FreeCAD and the extension both in it
+        listed = subprocess.run([seven, "l", "-ba", "-slt", work], check=True, stdout=subprocess.PIPE, text=True, errors="replace").stdout
+        paths = {p.replace("\\", "/") for p in re.findall(r"^Path = (.*?)\r?$", listed, re.M)}
+        if {p.split("/")[0] for p in paths} != {top} or not {f"{top}/bin/freecad.exe", f"{top}/Mod/PartdownCAD/InitGui.py"} <= paths:
+            sys.exit("FreeCAD's archive is not laid out as expected")
         os.replace(work, out)
         ext = os.path.join(tmp, "ext", "PartdownCAD")
         extension(ext)

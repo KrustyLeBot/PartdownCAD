@@ -1,44 +1,50 @@
-name: Tests
+name: Tests and release
 
+# Every push is tested with the latest stable FreeCAD. On main, once all the tests pass, the version written in
+# PartdownCAD/package.xml is published if it isn't yet: to make a release, change that number.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      freecad:
-        description: JSON to use in place of packaging/freecad.json
-        type: string
-        default: ""
 
 permissions:
   contents: read
 
 jobs:
+  # Chosen once, so that all the jobs use the same FreeCAD
+  freecad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      json: ${{ steps.latest.outputs.json }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: latest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          json=$(python3 scripts/latest_freecad.py)
+          echo "$json"
+          echo "json=$json" >> "$GITHUB_OUTPUT"
+
   linux:
+    needs: freecad
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - name: FreeCAD version
-        id: fc
-        env:
-          OTHER: ${{ inputs.freecad }}
-        run: |
-          if [ -n "$OTHER" ]; then printf '%s\n' "$OTHER" > packaging/freecad.json; fi
-          jq -r '"version=\(.version)\nsha=\(.linux_sha256)"' packaging/freecad.json >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: ~/freecad
-          key: freecad-linux-${{ steps.fc.outputs.sha }}
+          key: freecad-linux-${{ fromJSON(needs.freecad.outputs.json).linux.sha256 }}
       - name: Get FreeCAD
         env:
-          V: ${{ steps.fc.outputs.version }}
-          SHA: ${{ steps.fc.outputs.sha }}
+          URL: ${{ fromJSON(needs.freecad.outputs.json).linux.url }}
+          SHA: ${{ fromJSON(needs.freecad.outputs.json).linux.sha256 }}
         run: |
           mkdir -p ~/freecad && cd ~/freecad
-          [ -f fc.AppImage ] || curl -fsSL --retry 3 -o fc.AppImage "https://github.com/FreeCAD/FreeCAD/releases/download/$V/FreeCAD_$V-Linux-x86_64.AppImage"
+          [ -f fc.AppImage ] || curl -fsSL --retry 3 -o fc.AppImage "$URL"
           echo "$SHA  fc.AppImage" | sha256sum -c
           chmod +x fc.AppImage
           cd "$RUNNER_TEMP" && ~/freecad/fc.AppImage --appimage-extract > /dev/null
@@ -67,17 +73,17 @@ jobs:
 
   # The very files of a release: the Windows archive, the extension alone, the source of the GPL programs
   files:
+    needs: freecad
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Build
         env:
-          OTHER: ${{ inputs.freecad }}
+          FREECAD_JSON: ${{ needs.freecad.outputs.json }}
         run: |
-          if [ -n "$OTHER" ]; then printf '%s\n' "$OTHER" > packaging/freecad.json; fi
           python3 scripts/build_release.py
-          python3 scripts/get_sources.py dist
+          python3 scripts/get_sources.py dist/PartdownCAD-*-Windows-x86_64.7z dist
           ls -l dist
       - uses: actions/upload-artifact@v7
         with:
@@ -133,3 +139,43 @@ jobs:
           name: screenshots-windows
           path: ui-smoke
           if-no-files-found: ignore
+
+  publish:
+    needs: [freecad, linux, files, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    concurrency: publish
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      FREECAD: ${{ fromJSON(needs.freecad.outputs.json).version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is this version published already?
+        id: version
+        run: |
+          V=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' PartdownCAD/package.xml)
+          # A draft is what a failed publication leaves: start it again
+          STATE=$(gh release list --limit 200 --json tagName,isDraft --jq ".[] | select(.tagName == \"v$V\") | if .isDraft then \"draft\" else \"published\" end")
+          echo "Partdown CAD $V: ${STATE:-new}"
+          if [ "$STATE" = draft ]; then gh release delete "v$V" --yes; fi
+          echo "number=$V" >> "$GITHUB_OUTPUT"
+          echo "state=$STATE" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        if: steps.version.outputs.state != 'published'
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        if: steps.version.outputs.state != 'published'
+        env:
+          V: ${{ steps.version.outputs.number }}
+        run: |
+          sed "s/{version}/$V/g; s/{freecad}/$FREECAD/g" packaging/release_notes.md > notes.md
+          ls -l dist
+          gh release create "v$V" --target "$GITHUB_SHA" --draft --title "Partdown CAD $V" --notes-file notes.md dist/*
+          gh release edit "v$V" --draft=false --latest
