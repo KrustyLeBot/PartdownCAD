@@ -115,6 +115,16 @@ jobs:
         run: |
           7z x -y -bso0 -bsp0 -ounpacked dist/PartdownCAD-*-Windows-x86_64.7z
           echo "APP=$(cygpath -w "$(ls -d "$PWD"/unpacked/PartdownCAD-*)")" >> "$GITHUB_ENV"
+      - name: Be an ordinary PC
+        shell: pwsh
+        run: |
+          # Visual Studio put this library here; a user's Windows doesn't have it
+          $f = "$env:windir\System32\libomp140.x86_64.dll"
+          if (Test-Path $f) { takeown /f $f | Out-Null; icacls $f /grant "*S-1-5-32-544:F" | Out-Null; Rename-Item $f "libomp140.hidden" }
+          & "$env:APP\bin\gmsh.exe" -version
+          "gmsh.exe alone: exit code $LASTEXITCODE"
+          if ($LASTEXITCODE -eq 0) { echo "::warning::gmsh.exe now starts by itself: openmp() in fem.py may be of no use any more" }
+          exit 0
       - name: Tests
         shell: pwsh
         run: |

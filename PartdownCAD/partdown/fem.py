@@ -94,6 +94,30 @@ def run(cmd, folder, env=None, alive=None, limit=1800):
     return p.returncode, text
 
 
+def openmp(folder):
+    """The environment in which Gmsh finds its OpenMP library on Windows.
+
+    FreeCAD's gmsh.dll asks for libomp140.x86_64.dll, that only Visual Studio installs. FreeCAD has the same LLVM library under
+    its usual name, libomp.dll: give Gmsh a copy with the name that it wants. Windows' own copy, if any, still comes first.
+    """
+    ours = os.path.join(FreeCAD.getHomePath(), "bin", "libomp.dll")
+    if os.name != "nt" or not os.path.isfile(ours):
+        return {}
+    shutil.copyfile(ours, os.path.join(folder, "libomp140.x86_64.dll"))
+    return {"PATH": folder + os.pathsep + os.environ.get("PATH", "")}
+
+
+def why(program, code, log):
+    """What to tell of a program that failed: its own errors, else its last lines, and its exit code."""
+    lines = [ln.strip() for ln in log.splitlines() if ln.strip()]
+    said = [ln for ln in lines if "ERROR" in ln.upper()][:2] or lines[-2:]
+    if code:
+        said.append(tr("{0} stopped with code {1}.", program, hex(code & 0xFFFFFFFF)))
+    if code & 0xFFFFFFFF == 0xC0000135:
+        said.append(tr("Windows does not find a file that it needs."))
+    return " ".join(said)
+
+
 # ---------------------------------------------------------------- mesh
 def mesh(shape, size, folder, alive=None, fine=()):
     """(points, tetrahedra of 10 nodes, {face: triangles of 6 nodes})"""
@@ -115,10 +139,9 @@ def mesh(shape, size, folder, alive=None, fine=()):
     out = os.path.join(folder, "part.msh")
     if os.path.exists(out):
         os.remove(out)
-    code, log = run([program("gmsh"), "part.geo", "-3", "-nt", str(min(8, os.cpu_count() or 1)), "-o", "part.msh"], folder, alive=alive)
+    code, log = run([program("gmsh"), "part.geo", "-3", "-nt", str(min(8, os.cpu_count() or 1)), "-o", "part.msh"], folder, openmp(folder), alive)
     if not os.path.exists(out):
-        tail = [ln for ln in log.splitlines() if "Error" in ln][-2:] or log.splitlines()[-2:]
-        raise PartdownError(tr("the part could not be meshed: ") + " ".join(tail))
+        raise PartdownError(tr("the part could not be meshed: ") + why("Gmsh", code, log))
     return read_msh(out, n)
 
 
@@ -370,8 +393,7 @@ def solve(shape, clamps, forces, modulus, poisson, size=None, density=0.0, down=
             frd = os.path.join(folder, "job.frd")
             steps = read_frd(frd, len(points)) if os.path.exists(frd) else []
             if len(steps) < len(cases) or "STRESS" not in steps[0]:
-                bad = [ln.strip() for ln in log.splitlines() if "ERROR" in ln.upper()][:2]
-                raise PartdownError(tr("the calculation failed: the part may not be held well enough. ") + " ".join(bad))
+                raise PartdownError(tr("the calculation failed: the part may not be held well enough. ") + why("CalculiX", code, log))
             if not rests:
                 break
             # a rest only pushes: let go of the points that it would pull

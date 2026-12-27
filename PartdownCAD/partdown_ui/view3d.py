@@ -131,7 +131,7 @@ class Views(QtCore.QObject):
                 for i, ts in enumerate(r.body.tags):
                     if ts & want:
                         cols[i] = rgb(c, STEEL)
-            o.ViewObject.DiffuseColor = [c + (0.0,) for c in cols]
+            o.ViewObject.DiffuseColor = [c + (1.0,) for c in cols]      # 1: opaque
 
     def _assembly(self, d, r):
         keep = {}

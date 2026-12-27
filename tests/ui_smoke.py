@@ -26,6 +26,7 @@ part "Bracket plate" {
   sketch outline_1 on xy { outline = rect(width, 50 mm, corner: 6 mm) }
   plate = extrude(outline_1, 8 mm)
   holes = hole(plate.top, at: [[-30 mm, -15 mm], [-30 mm, 15 mm]], d: 6 mm)
+  color plate.bottom "#d8782a"
 }
 """
 POST = """partdown 3
@@ -86,6 +87,8 @@ def scenario():
     r = session.result()
     top = next(i for i, f in enumerate(r.body.faces) if f.CenterOfMass.z > 7.99)
     solid = next(o for o in FreeCAD.getDocument(views.docs["plate.part"]).Objects if o.isDerivedFrom("Part::Feature"))
+    look = solid.ViewObject.ShapeAppearance
+    check("coloured faces are opaque", len(look) > 1 and all(m.Transparency == 0 for m in look))
     Gui.Selection.addSelection(solid.Document.Name, solid.Name, f"Face{top + 1}")
     wait(100)
     ed = commands.create_sketch(views.reference("face"))
