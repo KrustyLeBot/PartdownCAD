@@ -114,7 +114,7 @@ def scenario():
     check("material added", abs(grown - 3.141592653589793 * 100 * 15) < 0.01, grown)
     shot("part")
     commands.save()
-    with open(os.path.join(folder, "plate.part"), encoding="utf-8") as f:
+    with open(os.path.join(folder, "plate.part"), encoding="utf-8", newline="") as f:
         check("saved", f.read() == session.text() and not session.modified())
     session.undo()
     session.undo()
